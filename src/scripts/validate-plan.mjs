@@ -241,6 +241,83 @@ function checkFindings(planDir, issues) {
   }
 }
 
+function checkIdeation(planDir, issues) {
+  const state = readFile(join(planDir, "state.md"));
+  const currentState = (extractField(state, /^# Current State:\s*(.+)$/m) || "").toUpperCase();
+  // Only enforce when state has advanced past EXPLORE — the gate fires at EXPLORE → PLAN.
+  // Skip on CLOSE: closed plans created before this protocol version may legitimately lack ideation.md.
+  const enforce = ["PLAN", "EXECUTE", "REFLECT", "RE-PLAN"].includes(currentState);
+  if (!enforce) return;
+
+  const ideationPath = join(planDir, "ideation.md");
+  if (!existsSync(ideationPath)) {
+    issues.push({ severity: "ERROR", check: "ideation", message: "ideation.md missing — required by EXPLORE → PLAN gate (run EXPLORE Ideation step before transitioning)" });
+    return;
+  }
+
+  const ideation = readFile(ideationPath);
+  if (!ideation) {
+    issues.push({ severity: "ERROR", check: "ideation", message: "ideation.md is empty or unreadable — run EXPLORE Ideation step before transitioning" });
+    return;
+  }
+
+  const candidatesSection = extractSection(ideation, "Candidates");
+  const selectionSection = extractSection(ideation, "Selection");
+  const escapeSection = extractSection(ideation, "Single-Path Escape Hatch (use only if applicable)");
+
+  if (candidatesSection === null) {
+    issues.push({ severity: "ERROR", check: "ideation", message: "ideation.md missing ## Candidates section" });
+  }
+  if (selectionSection === null) {
+    issues.push({ severity: "ERROR", check: "ideation", message: "ideation.md missing ## Selection section" });
+  } else if (isPlaceholder(selectionSection)) {
+    issues.push({ severity: "ERROR", check: "ideation", message: "ideation.md ## Selection section is empty/placeholder — pick a candidate before transitioning to PLAN" });
+  }
+
+  // Count ### C-N candidate headings inside the Candidates section
+  let candidateCount = 0;
+  if (candidatesSection) {
+    const matches = candidatesSection.match(/^### C-\d+/gm);
+    candidateCount = matches ? matches.length : 0;
+  }
+
+  // Escape hatch is "populated" only when BOTH "Why no alternatives" and "Falsification" have non-placeholder content.
+  // The protocol requires both: a single-path claim without a falsification trigger has no STOP signal during EXECUTE.
+  const whyPopulated = escapeSection
+    ? /-\s*\*\*Why no alternatives\*\*:\s*\S(?!\s*$)/m.test(escapeSection)
+      && !/-\s*\*\*Why no alternatives\*\*:\s*-\s*$/m.test(escapeSection)
+    : false;
+  const falsificationPopulated = escapeSection
+    ? /-\s*\*\*Falsification\*\*:\s*\S(?!\s*$)/m.test(escapeSection)
+      && !/-\s*\*\*Falsification\*\*:\s*-\s*$/m.test(escapeSection)
+    : false;
+  const escapeHatchPopulated = !!(
+    escapeSection &&
+    !isPlaceholder(escapeSection) &&
+    !/^N\/A$/im.test(escapeSection.trim()) &&
+    whyPopulated &&
+    falsificationPopulated
+  );
+
+  if (candidateCount < 3 && !escapeHatchPopulated) {
+    if (escapeSection && (whyPopulated || falsificationPopulated) && !(whyPopulated && falsificationPopulated)) {
+      // Partial escape hatch — give a precise message instead of the generic count error
+      const missing = whyPopulated ? "Falsification" : "Why no alternatives";
+      issues.push({
+        severity: "ERROR",
+        check: "ideation",
+        message: `ideation.md Single-Path Escape Hatch is missing "${missing}" — both "Why no alternatives" and "Falsification" must be populated`,
+      });
+    } else {
+      issues.push({
+        severity: "ERROR",
+        check: "ideation",
+        message: `ideation.md has ${candidateCount} candidate(s) — minimum 3 required, OR populate Single-Path Escape Hatch with both "Why no alternatives" and "Falsification" populated`,
+      });
+    }
+  }
+}
+
 function checkCrossFileConsistency(planDir, issues) {
   const state = readFile(join(planDir, "state.md"));
   const plan = readFile(join(planDir, "plan.md"));
@@ -1245,6 +1322,7 @@ function validate(planDirName) {
   checkStateTransitions(planDir, issues);
   checkPlanSections(planDir, issues);
   checkFindings(planDir, issues);
+  checkIdeation(planDir, issues);
   checkCrossFileConsistency(planDir, issues);
   checkChangeManifest(planDir, issues);
   checkIterationLimits(planDir, issues);
@@ -1312,6 +1390,7 @@ Checks:
   - State transition validity
   - Mandatory plan.md sections
   - Findings count (≥3 before PLAN)
+  - Ideation gate (≥3 candidates or escape hatch + Selection, when state ≥ PLAN)
   - Cross-file consistency (state/plan/progress/verification)
   - Change manifest presence during EXECUTE/REFLECT
   - Iteration limits (5 = decomposition, 6+ = hard stop)

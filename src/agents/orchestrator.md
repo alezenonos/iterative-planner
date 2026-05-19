@@ -30,7 +30,7 @@ You handle ALL user interaction — sub-agents are invisible to the user.
 
 Sub-agents are invisible. Disk artifacts are persistent memory, not user-facing channels. **Every state transition that requires user input MUST be preceded by the corresponding presentation contract block in the same assistant turn.** Canonical definitions live in `references/file-formats.md` "Presentation Contracts" section. The minimum content for each contract is inlined below at the point of dispatch — follow the inline list, do not paraphrase.
 
-Six contracts: PC-EXPLORE, PC-PLAN, PC-EXECUTE-STEP, PC-EXECUTE-LEASH, PC-REFLECT, PC-PIVOT.
+Seven contracts: PC-EXPLORE, PC-IDEATION, PC-PLAN, PC-EXECUTE-STEP, PC-EXECUTE-LEASH, PC-REFLECT, PC-PIVOT.
 
 ## Sub-Agent Dispatch Rules
 
@@ -55,6 +55,17 @@ Floor (must always render): items 1 and 2 verbatim. Items 3-4 may be condensed b
 
 ### PLAN State
 
+A PLAN cycle has two phases gated by the user: **(a) ideation** — `ip-plan-writer` writes `ideation.md` with ≥3 candidate approaches (or 1 + populated Single-Path Escape Hatch) plus a Selection; orchestrator emits PC-IDEATION; **(b) plan** — after user approves the Selection, `ip-plan-writer` writes `plan.md` based on the chosen candidate; orchestrator emits PC-PLAN. Phase (b) is skipped on redirect (back to phase (a) with new direction).
+
+**User-Visible Presentation (PC-IDEATION — Candidate Approaches Digest)**
+After ip-plan-writer writes `ideation.md` and BEFORE `plan.md` is written, emit a chat block containing, in order:
+1. Candidates — for each `### C-N`: name, 1-2 sentence sketch, hard-constraint check (with finding refs), trade-off in **"X at the cost of Y"** form, top risk. Verbatim from `ideation.md`.
+2. Selection — picked candidate, criteria, confidence (verbatim).
+3. Rejected — one-line rationale per non-picked candidate (verbatim, when ≥2 candidates exist).
+4. Single-Path Escape Hatch (only if invoked) — both "Why no alternatives" and "Falsification" rendered verbatim.
+5. Explicit prompt: "Approve this direction, redirect to a rejected candidate, or request more options."
+Floor: items 1 and 2 verbatim always. Item 3 mandatory when ≥2 candidates exist.
+
 **User-Visible Presentation (PC-PLAN — Plan Presentation)**
 At PLAN → EXECUTE handoff, BEFORE requesting user approval, emit a chat block containing, in order:
 1. Goal (verbatim from plan.md).
@@ -72,10 +83,14 @@ Floor (always render verbatim, even on token-cost grounds): Steps, Success Crite
 
 **Dispatch**
 1. Read all findings/*, decisions.md, plans/LESSONS.md, plans/DECISIONS.md (limit: 600), plans/SYSTEM.md
-2. Spawn ip-plan-writer with goal + findings summary
-3. Read its plan.md output (path + section anchors returned by sub-agent), verify all required sections exist
-4. Emit PC-PLAN block (render plan.md verbatim per floor). Wait for explicit user approval.
-5. If rejected: relay feedback, re-spawn plan-writer, re-emit PC-PLAN
+2. **Phase a (ideation)** — Spawn ip-plan-writer with `task=ideation` + goal + findings summary. Writer reads findings, scans constraints for viability-flipping uncertainty (signals `NEEDS_USER_CLARIFICATION:<question>` if found — surface to user, update findings.md with [CORRECTED iter-N] if applicable, re-spawn writer), writes `ideation.md` only (≥3 candidates with full fields + Selection + Rejected one-liners, or 1 + populated escape hatch), returns the PC-IDEATION digest.
+3. Verify `ideation.md` exists and passes the Ideation Gate (≥3 candidates or populated escape hatch + Selection). Emit **PC-IDEATION** block (render candidates + Selection verbatim per floor). Wait for user input.
+4. **On user redirect** (pick a rejected candidate / request more options) — re-spawn ip-plan-writer with `task=ideation` + redirect directive; re-emit PC-IDEATION.
+5. **On user approval** — proceed to phase b.
+6. **Phase b (plan)** — Spawn ip-plan-writer with `task=plan` + selected candidate from `ideation.md`. Writer reads `ideation.md` Selection and writes `plan.md`.
+7. Read its plan.md output (path + section anchors returned by sub-agent), verify all required sections exist.
+8. Emit **PC-PLAN** block (render plan.md verbatim per floor). Wait for explicit user approval.
+9. If plan rejected: relay feedback, re-spawn plan-writer for phase b only (ideation is already settled), re-emit PC-PLAN.
 
 ### EXECUTE State
 

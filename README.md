@@ -1,7 +1,7 @@
 # Iterative Planner
 
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Skill](https://img.shields.io/badge/Skill-v2.17.0-green.svg)](CHANGELOG.md)
+[![Skill](https://img.shields.io/badge/Skill-v2.18.0-green.svg)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-122%20passing-brightgreen.svg)](src/scripts/bootstrap.test.mjs)
 [![Sponsored by Electi](https://img.shields.io/badge/Sponsored%20by-Electi-red.svg)](https://www.electiconsulting.com)
 
@@ -216,6 +216,7 @@ Each state embeds domain-agnostic thinking tools:
 
 | Framework | What it does |
 |-----------|-------------|
+| **Divergent ideation** | Before locking the plan, `ip-plan-writer` writes `ideation.md` with ≥3 candidate approaches — each with a hard-constraint check, "X at the cost of Y" trade-off, and top risk — then a Selection. Rejected candidates persist as one-liners for later PIVOT ghost-constraint scans. Validator-enforced at state ≥ PLAN; surfaced to the user as PC-IDEATION before `plan.md` is written. Single-Path Escape Hatch (with "Why no alternatives" + Falsification trigger) covers genuinely single-path tasks. |
 | **Problem decomposition** | Understand the whole, find natural boundaries, minimize dependencies, start with the riskiest part. |
 | **Assumption tracking** | Every assumption traced to a finding, linked to dependent steps. When one breaks, you know what's invalidated. |
 | **Pre-mortem and falsification** | Assume the plan failed. Why? Extract concrete STOP IF triggers. Prevents confirmation bias. |
@@ -298,6 +299,7 @@ plans/
     ├── decisions.md               # append-only log of every decision and pivot
     ├── findings.md                # index of discoveries (corrected when wrong)
     ├── findings/                  # detailed research files (one per topic)
+    ├── ideation.md                # candidate approaches + Selection (ip-plan-writer, before plan.md)
     ├── progress.md                # done vs in-progress vs remaining
     ├── verification.md            # verification results per REFLECT cycle
     ├── changelog.md               # per-edit ledger (one line per file edit)

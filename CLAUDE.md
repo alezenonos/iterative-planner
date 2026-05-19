@@ -24,14 +24,14 @@ iterative-planner/
     ├── agents/                       # Sub-agent definitions (installed to ~/.claude/agents/)
     │   ├── orchestrator.md           # State machine owner, spawns all other agents
     │   ├── ip-explorer.md            # Read-only codebase research (EXPLORE phase)
-    │   ├── ip-plan-writer.md         # Plan generation (PLAN phase)
+    │   ├── ip-plan-writer.md         # Plan generation (PLAN phase) — writes ideation.md then plan.md
     │   ├── ip-executor.md            # Code execution (EXECUTE phase)
     │   ├── ip-verifier.md            # Verification checks (REFLECT phase)
     │   ├── ip-reviewer.md            # Adversarial review (REFLECT phase, iteration >= 2)
     │   └── ip-archivist.md           # CLOSE phase housekeeping
     ├── scripts/
     │   ├── bootstrap.mjs             # Initializes plans/plan_YYYY-MM-DD_XXXXXXXX/ directory (Node.js 18+)
-    │   ├── bootstrap.test.mjs        # Test suite (node:test, 102 tests)
+    │   ├── bootstrap.test.mjs        # Test suite (node:test, 134 tests)
     │   └── validate-plan.mjs         # Protocol compliance validator (Node.js 18+)
     └── references/                   # Knowledge base documents
         ├── code-hygiene.md           # Change manifest format, revert procedures, forbidden leftovers
