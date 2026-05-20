@@ -4,6 +4,29 @@ All notable changes to the Iterative Planner project will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.18.0] - 2026-05-19
+
+### Added
+- **Ideation Gate inside PLAN** — `ip-plan-writer` now produces a written `ideation.md` (≥3 candidate approaches with hard-constraint check, "X at the cost of Y" trade-off, and top risk; plus a Selection; plus one-line rejection rationales) **before** writing `plan.md`. Replaces the prior self-assessed Solutions Exploration Confidence dimension with a durable artifact. Single-Path Escape Hatch covers genuinely single-path tasks (mechanical renames, deterministic migrations) — 1 candidate is permitted if both "Why no alternatives" and a Falsification trigger are populated.
+- **PC-IDEATION** — 7th Presentation Contract. Emitted by the orchestrator during PLAN after `ideation.md` is written and **before** `plan.md` is generated. Renders candidates + Selection + Rejected one-liners verbatim; user can approve, redirect to a rejected candidate, or push for more options. Defined in `references/file-formats.md` "Presentation Contracts" section, inlined in `agents/orchestrator.md` PLAN dispatch.
+- **Two-phase ip-plan-writer dispatch** — orchestrator now spawns `ip-plan-writer` twice in a PLAN cycle: phase 1 writes `ideation.md` only, phase 2 writes `plan.md` after the user approves the Selection via PC-IDEATION. Avoids burning cycles writing `plan.md` when ideation might get redirected.
+- **Viability-flipping constraint rule** — before generating candidates, `ip-plan-writer` scans classified constraints for any whose reclassification (hard ↔ soft ↔ ghost) would flip a candidate's viability. Uncertain on a viability-flipping constraint → signal `NEEDS_USER_CLARIFICATION:<question>` to the orchestrator instead of guessing. Orchestrator asks the user, updates `findings.md` (with `[CORRECTED iter-N]` if applicable), and re-spawns the writer. Same rule fires if a misclassification is discovered mid-generation.
+- **`ideation.md` artifact** — new per-plan file. Created by `bootstrap.mjs new` with a stub template. Read during PLAN (by ip-plan-writer before writing `plan.md`) and PIVOT ghost-constraint scan. Not merged into consolidated `plans/FINDINGS.md` or `plans/DECISIONS.md` on close — stays plan-local.
+- **`validate-plan.mjs checkIdeation`** — new check enforces the gate at state ≥ PLAN: `ideation.md` exists, has `## Candidates` with ≥3 `### C-N` headings (or both fields of the Single-Path Escape Hatch populated), and a non-placeholder `## Selection`. Partial escape hatch (only "Why no alternatives" OR only "Falsification") produces a precise error message. ERRORs on miss; no-op during EXPLORE.
+- **`ideation.md` row in File Lifecycle Matrix** — W in PLAN by `ip-plan-writer`, R in EXECUTE, R+W in PIVOT (for `[REACTIVATED iter-N]` markers when a rejected candidate becomes viable after a ghost constraint is found).
+- **Ideation Discipline section in `planning-rigor.md`** — motivates divergence-before-convergence; explains why three candidates (not two), why a written artifact, how the escape hatch prevents friction on single-path tasks, and the viability-flipping ask-don't-guess rule.
+- **12 new tests** in `bootstrap.test.mjs` — bootstrap creates `ideation.md`, validator no-op in EXPLORE, ERROR on missing/missing-Candidates/few-candidates/empty-Selection/partial-escape-hatch at PLAN, passes with 3 candidates + Selection, passes with populated escape hatch, close succeeds with `ideation.md`, ideation not merged into `plans/FINDINGS.md` or `plans/DECISIONS.md` on close.
+
+### Changed
+- **PLAN dispatch in `agents/orchestrator.md`** — spawns `ip-plan-writer` in two phases with PC-IDEATION emitted between them. Approve → spawn phase 2 (writes `plan.md`); redirect → re-spawn phase 1 with new direction; request more options → re-spawn phase 1 with "add candidates" directive.
+- **`agents/ip-plan-writer.md` Output Format** — describes both phase 1 (ideation) and phase 2 (plan) outputs. Phase 1 returns the PC-IDEATION digest (candidates, selection, rejected); phase 2 returns the PC-PLAN digest (path + section anchors + one-paragraph summary).
+- **PLAN gate check** in `SKILL.md` now reads `ideation.md` alongside the other plan files.
+- **PLAN decisions.md D-001** is now the carried-forward Selection from `ideation.md` (same Trade-off, with rejected candidates referenced).
+- **PIVOT ghost-constraint scan** now includes a 4th question: re-read `ideation.md` Rejected list for candidates rejected against constraints that became ghosts; mark resurrected entries `[REACTIVATED iter-N]`.
+- **Solutions Exploration Confidence dimension** in `planning-rigor.md` demoted to point at `ideation.md` — the dimension is now materialized as a written artifact rather than a self-assessment.
+- **Mandatory Re-reads** table now includes `ideation.md` in the "Before PLAN or PIVOT" row.
+- **User Interaction table in `SKILL.md`** now distinguishes PLAN (ideation) → PC-IDEATION from PLAN (plan) → PC-PLAN; both contracts emitted during a single PLAN cycle.
+
 ## [2.17.0] - 2026-05-07
 
 ### Added
